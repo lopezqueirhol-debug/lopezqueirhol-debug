@@ -1,0 +1,60 @@
+name: Update profile art
+
+on:
+  schedule:
+    - cron: "0 */6 * * *"
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+concurrency:
+  group: update-profile-art
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install dependencies
+        run: pip install -r scripts/requirements.txt
+
+      - name: Fetch public contributions
+        run: python scripts/fetch_contributions.py
+
+      - name: Render contribution heatmap
+        run: python scripts/render_heatmap_svg.py
+
+      - name: Generate stats cards
+        run: python scripts/make_stats.py
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Commit heatmap and stats (1/2)
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: refresh contribution heatmap and stats [skip ci]"
+          file_pattern: "data/contributions.json contrib-heatmap-live.svg github-stats.svg top-langs.svg"
+          commit_user_name: "Queirhol Lopez"
+          commit_user_email: "lopezqueirhol@gmail.com"
+          commit_author: "Queirhol Lopez <lopezqueirhol@gmail.com>"
+
+      - name: Render info card
+        run: python scripts/make_info_card.py
+
+      - name: Commit info card (2/2)
+        uses: stefanzweifel/git-auto-commit-action@v5
+        with:
+          commit_message: "chore: refresh info card [skip ci]"
+          file_pattern: "info-card.svg"
+          commit_user_name: "Queirhol Lopez"
+          commit_user_email: "lopezqueirhol@gmail.com"
+          commit_author: "Queirhol Lopez <lopezqueirhol@gmail.com>"
